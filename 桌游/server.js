@@ -3,6 +3,7 @@ const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
 const engine = require('./src/gameEngine');
+const { CARD_ICONS } = require('./data/cards');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 小时无活动自动清理
@@ -15,6 +16,12 @@ const io = new Server(server, {
   pingTimeout: 25000
 });
 
+// 暴露 290 张全量卡牌的图标映射给前端
+const cardIconsScript = `window.CARD_ICONS = ${JSON.stringify(CARD_ICONS)};`;
+app.get('/card-icons.js', (_req, res) => {
+  res.type('application/javascript; charset=utf-8').send(cardIconsScript);
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/health', (_req, res) => {
@@ -25,11 +32,8 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// 内存状态：roomCode -> room 对象
 const rooms = new Map();
-// socket.id -> { roomCode, playerId }
 const socketMeta = new Map();
-// `${roomCode}:${playerId}` -> socket.id（用于精准推送和重连覆盖）
 const playerSocketMap = new Map();
 
 function playerKey(roomCode, playerId) {
@@ -55,10 +59,7 @@ function broadcastRoom(room) {
 }
 
 function bindSocketToPlayer(socket, room, player) {
-  // 清理当前 socket 旧绑定
   unbindSocket(socket.id, false);
-
-  // 如果该玩家已有旧 socket 连接（例如刷新了页面），断开旧绑定映射
   const key = playerKey(room.code, player.id);
   const prevSid = playerSocketMap.get(key);
   if (prevSid && prevSid !== socket.id) {
@@ -68,7 +69,6 @@ function bindSocketToPlayer(socket, room, player) {
       prevSock.emit('room:replaced', { message: '你已在其他页面或标签页重新连接' });
     }
   }
-
   socketMeta.set(socket.id, { roomCode: room.code, playerId: player.id });
   playerSocketMap.set(key, socket.id);
   engine.setPlayerConnection(room, player.id, true);
@@ -78,12 +78,10 @@ function unbindSocket(socketId, markDisconnected = true) {
   const meta = socketMeta.get(socketId);
   if (!meta) return;
   socketMeta.delete(socketId);
-
   const key = playerKey(meta.roomCode, meta.playerId);
   if (playerSocketMap.get(key) === socketId) {
     playerSocketMap.delete(key);
   }
-
   if (markDisconnected) {
     const room = rooms.get(meta.roomCode);
     if (room) {
@@ -112,55 +110,35 @@ io.on('connection', socket => {
     const room = engine.createRoom(code);
     const res = engine.addPlayer(room, name);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
-
     rooms.set(room.code, room);
     bindSocketToPlayer(socket, room, res.player);
     broadcastRoom(room);
-    return safeAck(ack, {
-      ok: true,
-      roomCode: room.code,
-      playerId: res.player.id,
-      token: res.player.token
-    });
+    return safeAck(ack, { ok: true, roomCode: room.code, playerId: res.player.id, token: res.player.token });
   });
 
   socket.on('room:join', (payload, ack) => {
     const rawCode = String((payload && payload.roomCode) || '').trim().toUpperCase();
     const name = payload && payload.name;
     const token = payload && payload.token;
-
     if (!rawCode) return safeAck(ack, { ok: false, error: '请输入房间号' });
     const room = rooms.get(rawCode);
     if (!room) return safeAck(ack, { ok: false, error: `房间 ${rawCode} 不存在，请核对房间号` });
-
     const res = engine.addPlayer(room, name, token);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
-
     bindSocketToPlayer(socket, room, res.player);
     broadcastRoom(room);
-    return safeAck(ack, {
-      ok: true,
-      roomCode: room.code,
-      playerId: res.player.id,
-      token: res.player.token,
-      reconnected: res.reconnected
-    });
+    return safeAck(ack, { ok: true, roomCode: room.code, playerId: res.player.id, token: res.player.token, reconnected: res.reconnected });
   });
 
   socket.on('room:leave', (_payload, ack) => {
     const ctx = getContext(socket);
     if (ctx.error) return safeAck(ack, { ok: false, error: ctx.error });
     const { room, playerId } = ctx;
-
     const res = engine.removePlayer(room, playerId);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
-
     unbindSocket(socket.id, false);
-    if (room.players.length === 0) {
-      rooms.delete(room.code);
-    } else {
-      broadcastRoom(room);
-    }
+    if (room.players.length === 0) rooms.delete(room.code);
+    else broadcastRoom(room);
     return safeAck(ack, { ok: true });
   });
 
@@ -168,28 +146,19 @@ io.on('connection', socket => {
     const ctx = getContext(socket);
     if (ctx.error) return safeAck(ack, { ok: false, error: ctx.error });
     const { room, playerId } = ctx;
-
     const actor = room.players.find(p => p.id === playerId);
-    if (!actor || !actor.isHost) {
-      return safeAck(ack, { ok: false, error: '只有房主可以移出玩家' });
-    }
+    if (!actor || !actor.isHost) return safeAck(ack, { ok: false, error: '只有房主可以移出玩家' });
     const targetId = payload && payload.targetPlayerId;
-    if (!targetId || targetId === playerId) {
-      return safeAck(ack, { ok: false, error: '不能移出自己' });
-    }
-
+    if (!targetId || targetId === playerId) return safeAck(ack, { ok: false, error: '不能移出自己' });
     const key = playerKey(room.code, targetId);
     const targetSid = playerSocketMap.get(key);
     const res = engine.removePlayer(room, targetId);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
-
     if (targetSid) {
       socketMeta.delete(targetSid);
       playerSocketMap.delete(key);
       const targetSock = io.sockets.sockets.get(targetSid);
-      if (targetSock) {
-        targetSock.emit('room:kicked', { message: '你已被房主移出房间' });
-      }
+      if (targetSock) targetSock.emit('room:kicked', { message: '你已被房主移出房间' });
     }
     broadcastRoom(room);
     return safeAck(ack, { ok: true });
@@ -216,12 +185,7 @@ io.on('connection', socket => {
   socket.on('game:murderChoice', (payload, ack) => {
     const ctx = getContext(socket);
     if (ctx.error) return safeAck(ack, { ok: false, error: ctx.error });
-    const res = engine.submitMurderChoice(
-      ctx.room,
-      ctx.playerId,
-      payload && payload.means,
-      payload && payload.clue
-    );
+    const res = engine.submitMurderChoice(ctx.room, ctx.playerId, payload && payload.means, payload && payload.clue);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
     broadcastRoom(ctx.room);
     return safeAck(ack, { ok: true });
@@ -239,12 +203,7 @@ io.on('connection', socket => {
   socket.on('game:setBullet', (payload, ack) => {
     const ctx = getContext(socket);
     if (ctx.error) return safeAck(ack, { ok: false, error: ctx.error });
-    const res = engine.setTileBullet(
-      ctx.room,
-      ctx.playerId,
-      payload && payload.tileId,
-      payload && payload.optionIndex
-    );
+    const res = engine.setTileBullet(ctx.room, ctx.playerId, payload && payload.tileId, payload && payload.optionIndex);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
     broadcastRoom(ctx.room);
     return safeAck(ack, { ok: true });
@@ -271,13 +230,7 @@ io.on('connection', socket => {
   socket.on('game:accuse', (payload, ack) => {
     const ctx = getContext(socket);
     if (ctx.error) return safeAck(ack, { ok: false, error: ctx.error });
-    const res = engine.submitAccusation(
-      ctx.room,
-      ctx.playerId,
-      payload && payload.targetPlayerId,
-      payload && payload.means,
-      payload && payload.clue
-    );
+    const res = engine.submitAccusation(ctx.room, ctx.playerId, payload && payload.targetPlayerId, payload && payload.means, payload && payload.clue);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
     broadcastRoom(ctx.room);
     return safeAck(ack, { ok: true, record: res.record });
@@ -295,11 +248,7 @@ io.on('connection', socket => {
   socket.on('game:counterWitness', (payload, ack) => {
     const ctx = getContext(socket);
     if (ctx.error) return safeAck(ack, { ok: false, error: ctx.error });
-    const res = engine.submitCounterWitness(
-      ctx.room,
-      ctx.playerId,
-      payload && payload.targetPlayerId
-    );
+    const res = engine.submitCounterWitness(ctx.room, ctx.playerId, payload && payload.targetPlayerId);
     if (res.error) return safeAck(ack, { ok: false, error: res.error });
     broadcastRoom(ctx.room);
     return safeAck(ack, { ok: true });
@@ -319,13 +268,10 @@ io.on('connection', socket => {
   });
 });
 
-// 定期清理过期房间
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms.entries()) {
-    if (now - room.updatedAt > ROOM_TTL_MS) {
-      rooms.delete(code);
-    }
+    if (now - room.updatedAt > ROOM_TTL_MS) rooms.delete(code);
   }
 }, 30 * 60 * 1000);
 
