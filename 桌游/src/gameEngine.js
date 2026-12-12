@@ -189,12 +189,15 @@ function updateConfig(room, actorId, patch) {
 
 function resolveEffectiveRoles(room) {
   const count = room.players.length;
+  // 原版规则：4-5人仅用专家+凶手+调查员；6-12人可加入帮凶与目击者（且目击者必须搭配帮凶）
   const useAccomplice = room.config.useAccomplice === 'auto'
     ? count >= 6
-    : (Boolean(room.config.useAccomplice) && count >= 5);
-  const useWitness = room.config.useWitness === 'auto'
-    ? count >= 6
-    : (Boolean(room.config.useWitness) && count >= 5);
+    : (Boolean(room.config.useAccomplice) && count >= 6);
+  const useWitness = !useAccomplice
+    ? false
+    : (room.config.useWitness === 'auto'
+        ? count >= 6
+        : (Boolean(room.config.useWitness) && count >= 6));
   return { useAccomplice, useWitness };
 }
 
