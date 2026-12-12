@@ -61,6 +61,24 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getCardIcon(cardText, kind) {
+    const map = window.CARD_ICONS || {};
+    if (map[cardText]) return map[cardText];
+    return kind === 'means' ? '🔪' : '🔍';
+  }
+
+  function renderCardInner(kind, cardText) {
+    const icon = getCardIcon(cardText, kind);
+    const sub = kind === 'means' ? 'MEANS' : 'CLUE';
+    return `<span class="card-icon">${icon}</span><span class="card-name">${escapeHtml(cardText)}</span><span class="card-sub">${sub}</span>`;
+  }
+
+  function getTilePrefix(type) {
+    if (type === 'cause') return '💀 ';
+    if (type === 'location') return '📍 ';
+    return '🔎 ';
+  }
+
   function showToast(msg, duration = 2600) {
     toastEl.textContent = msg;
     toastEl.classList.remove('hidden');
@@ -504,21 +522,25 @@
             </select>
           </div>
           <div class="field" style="margin:0;">
-            <label>帮凶角色</label>
+            <label>帮凶角色（6人+）</label>
             <select class="select" data-config="useAccomplice" ${isHost ? '' : 'disabled'}>
               <option value="auto" ${st.config.useAccomplice === 'auto' ? 'selected' : ''}>自动（≥6人开启）</option>
-              <option value="true" ${st.config.useAccomplice === true ? 'selected' : ''}>强制开启（≥5人）</option>
+              <option value="true" ${st.config.useAccomplice === true ? 'selected' : ''}>开启（≥6人有效）</option>
               <option value="false" ${st.config.useAccomplice === false ? 'selected' : ''}>关闭</option>
             </select>
           </div>
           <div class="field" style="margin:0;">
-            <label>目击者角色</label>
+            <label>目击者（需配帮凶）</label>
             <select class="select" data-config="useWitness" ${isHost ? '' : 'disabled'}>
               <option value="auto" ${st.config.useWitness === 'auto' ? 'selected' : ''}>自动（≥6人开启）</option>
-              <option value="true" ${st.config.useWitness === true ? 'selected' : ''}>强制开启（≥5人）</option>
+              <option value="true" ${st.config.useWitness === true ? 'selected' : ''}>开启（需开帮凶）</option>
               <option value="false" ${st.config.useWitness === false ? 'selected' : ''}>关闭</option>
             </select>
           </div>
+        </div>
+        <div class="dim" style="margin-top:10px;">
+          完整词库：90 张手法蓝牌 + 200 张证物红牌 + 32 张场景图版。<br/>
+          标准人数玩法：4–5 人为「专家 + 凶手 + 调查员」；6–12 人自动加入「帮凶 + 目击者」开启终局反指逆转机制。
         </div>
       </div>
     `;
@@ -840,7 +862,7 @@
             .map(
               c => `
                 <div class="game-card means ${ui.murderPick.means === c ? 'selected' : ''}" data-action="pick-murder-means" data-card="${escapeHtml(c)}">
-                  ${escapeHtml(c)}
+                  ${renderCardInner('means', c)}
                 </div>
               `
             )
@@ -853,7 +875,7 @@
             .map(
               c => `
                 <div class="game-card clue ${ui.murderPick.clue === c ? 'selected' : ''}" data-action="pick-murder-clue" data-card="${escapeHtml(c)}">
-                  ${escapeHtml(c)}
+                  ${renderCardInner('clue', c)}
                 </div>
               `
             )
@@ -876,7 +898,7 @@
             return `
               <div class="scene-tile ${typeClass}">
                 <div class="tile-head">
-                  <span class="tile-title">${escapeHtml(tile.title)}</span>
+                  <span class="tile-title">${getTilePrefix(tile.type)}${escapeHtml(tile.title)}</span>
                   ${showReplaceBtn ? `<button class="btn btn-secondary btn-sm" style="padding:2px 7px;font-size:11px;" data-action="replace-tile" data-tile-id="${escapeHtml(tile.id)}">换一张</button>` : ''}
                 </div>
                 <div class="tile-options">
@@ -908,7 +930,7 @@
             const val = tile.bulletIndex !== null ? tile.options[tile.bulletIndex] : '待定';
             return `
               <div class="clue-pill type-${tile.type}">
-                <span class="clue-pill-label">${escapeHtml(tile.title)}</span>
+                <span class="clue-pill-label">${getTilePrefix(tile.type)}${escapeHtml(tile.title)}</span>
                 <span class="clue-pill-val">● ${escapeHtml(val)}</span>
               </div>
             `;
@@ -1009,7 +1031,7 @@
 
     return `
       <div class="${classes}" ${allowNotes ? `data-action="toggle-note" data-key="${escapeHtml(key)}"` : ''}>
-        ${escapeHtml(cardText)}
+        ${renderCardInner(kind, cardText)}
       </div>
     `;
   }
@@ -1129,7 +1151,7 @@
             .map(
               c => `
                 <div class="game-card means ${ui.accuseModal.means === c ? 'selected' : ''}" data-action="accuse-pick-means" data-card="${escapeHtml(c)}">
-                  ${escapeHtml(c)}
+                  ${renderCardInner('means', c)}
                 </div>
               `
             )
@@ -1142,7 +1164,7 @@
             .map(
               c => `
                 <div class="game-card clue ${ui.accuseModal.clue === c ? 'selected' : ''}" data-action="accuse-pick-clue" data-card="${escapeHtml(c)}">
-                  ${escapeHtml(c)}
+                  ${renderCardInner('clue', c)}
                 </div>
               `
             )

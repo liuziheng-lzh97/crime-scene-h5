@@ -688,15 +688,31 @@ html, body {
 
 .game-card {
   position: relative;
-  padding: 8px 6px;
-  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 6px 7px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
   text-align: center;
   cursor: pointer;
   user-select: none;
-  transition: transform 0.1s, opacity 0.15s, border-color 0.15s;
+  transition: transform 0.12s, opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
   word-break: keep-all;
+  overflow: hidden;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
+}
+
+.game-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
 }
 
 .game-card:active {
@@ -704,46 +720,77 @@ html, body {
 }
 
 .game-card.means {
-  background: var(--blue-bg);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.22), rgba(15, 29, 54, 0.85));
   border: 1px solid var(--blue-border);
-  color: #dbeafe;
+  color: #e0eeff;
+}
+
+.game-card.means::before {
+  background: linear-gradient(90deg, #60a5fa, #2563eb);
 }
 
 .game-card.clue {
-  background: var(--red-bg);
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.22), rgba(50, 18, 24, 0.88));
   border: 1px solid var(--red-border);
-  color: #fee2e2;
+  color: #ffe4e6;
+}
+
+.game-card.clue::before {
+  background: linear-gradient(90deg, #f87171, #dc2626);
+}
+
+.card-icon {
+  font-size: 20px;
+  line-height: 1.1;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+}
+
+.card-name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.card-sub {
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  opacity: 0.55;
+  text-transform: uppercase;
+  font-weight: 700;
 }
 
 .game-card.selected {
   outline: 2px solid var(--gold);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.25);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.5);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.34), rgba(66, 32, 6, 0.9));
   color: #fff;
 }
 
 .game-card.solution-card {
   outline: 2px solid #fbbf24;
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
 }
 
 /* 本地推理标记 */
 .game-card.note-exclude {
-  opacity: 0.32;
+  opacity: 0.28;
+  filter: grayscale(0.85);
+}
+
+.game-card.note-exclude .card-name {
   text-decoration: line-through;
-  filter: grayscale(0.7);
 }
 
 .game-card.note-suspect {
   outline: 2px solid #fbbf24;
-  box-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.42);
 }
 
 .game-card.note-suspect::after {
   content: "★";
   position: absolute;
-  top: -6px;
-  right: -4px;
+  top: 4px;
+  right: 5px;
   font-size: 12px;
   color: #fbbf24;
   text-shadow: 0 1px 3px #000;
