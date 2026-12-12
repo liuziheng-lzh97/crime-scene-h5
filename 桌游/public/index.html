@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1116" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>犯罪现场 · 线上推理桌游</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="logo-badge">CS</span>
+        <div class="topbar-title-wrap">
+          <div class="topbar-title">犯罪现场</div>
+          <div id="roomHeaderMeta" class="topbar-sub hidden"></div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnCopyRoom" class="icon-btn hidden" title="复制邀请链接">邀请</button>
+        <button id="btnRules" class="icon-btn" title="查看规则">规则</button>
+      </div>
+    </header>
+
+    <main id="mainContent" class="main-content"></main>
+    <div id="bottomBar" class="bottom-bar hidden"></div>
+  </div>
+
+  <!-- 通用弹窗容器 -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div id="modalBox" class="modal-box"></div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
